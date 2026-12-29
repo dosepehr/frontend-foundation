@@ -14,6 +14,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from './components';
+import { useSelectValue } from './hooks/useSelectValue/useSelectValue';
 import type { SelectWrapperProps } from './Select.types';
 
 const SelectWrapper = ({
@@ -25,6 +26,7 @@ const SelectWrapper = ({
     options = [],
     value,
     onValueChange,
+    clearable,
     disabled,
     isLoading,
     isError,
@@ -35,6 +37,7 @@ const SelectWrapper = ({
 }: SelectWrapperProps) => {
     const generatedId = useId();
     const isInvalid = !!error;
+    const select = useSelectValue({ value, onValueChange, clearable });
 
     return (
         <Field
@@ -56,8 +59,9 @@ const SelectWrapper = ({
                 </FieldDescription>
             )}
             <Select
-                value={value}
-                onValueChange={onValueChange}
+                value={select.value}
+                onValueChange={select.onValueChange}
+                onOpenChange={select.onOpenChange}
                 disabled={disabled || isLoading || isError}
             >
                 <SelectTrigger
@@ -95,6 +99,8 @@ const SelectWrapper = ({
                                 key={option.value}
                                 value={option.value}
                                 disabled={option.disabled}
+                                {...(option.value === select.value &&
+                                    select.selectedItemProps)}
                             >
                                 {option.label}
                             </SelectItem>

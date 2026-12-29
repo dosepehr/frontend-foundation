@@ -15,6 +15,7 @@ export type ControlledSelectProps<T extends FieldValues> = Omit<
 > & {
     name: Path<T>;
     control: Control<T>;
+    /** Called with the chosen option, or `''` when it is cleared. */
     onValueChange?: (value: string) => void;
 };
 

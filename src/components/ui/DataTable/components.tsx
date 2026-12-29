@@ -494,6 +494,7 @@ const DataTablePagination = ({
                         setPage(1);
                     }}
                     options={PAGE_SIZE_OPTIONS}
+                    clearable={false}
                     triggerClassName="h-8 w-20"
                     aria-label="Rows per page"
                 />

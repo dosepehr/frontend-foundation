@@ -193,3 +193,94 @@ describe('SelectWrapper', () => {
         expect(screen.getByText('Failed to load')).toBeInTheDocument();
     });
 });
+
+const getTrigger = () => screen.getByRole('combobox');
+
+const choose = async (
+    user: ReturnType<typeof userEvent.setup>,
+    name: string,
+) => {
+    await user.click(getTrigger());
+    await user.click(screen.getByRole('option', { name }));
+};
+
+describe('SelectWrapper — clearing', () => {
+    const options = [
+        { label: 'Apple', value: 'apple' },
+        { label: 'Banana', value: 'banana' },
+    ];
+    it('clears when the selected option is chosen again', async () => {
+        const user = userEvent.setup();
+        const onValueChange = vi.fn();
+        render(
+            <SelectWrapper
+                options={options}
+                placeholder="Select the fruit"
+                onValueChange={onValueChange}
+            />,
+        );
+
+        await choose(user, 'Apple');
+        expect(getTrigger()).toHaveTextContent('Apple');
+
+        await choose(user, 'Apple');
+        expect(onValueChange.mock.calls).toEqual([['apple'], ['']]);
+        expect(getTrigger()).toHaveTextContent('Select the fruit');
+
+        await choose(user, 'Apple');
+        expect(getTrigger()).toHaveTextContent('Apple');
+    });
+
+    it.each(['{Enter}', ' '])('clears with the key %j', async (key) => {
+        const user = userEvent.setup();
+        const onValueChange = vi.fn();
+        render(
+            <SelectWrapper
+                options={options}
+                value="banana"
+                onValueChange={onValueChange}
+            />,
+        );
+
+        await user.click(getTrigger());
+        screen.getByRole('option', { name: 'Banana' }).focus();
+        await user.keyboard(key);
+
+        expect(onValueChange).toHaveBeenCalledExactlyOnceWith('');
+    });
+
+    it('keeps the value when closed with Escape', async () => {
+        const user = userEvent.setup();
+        const onValueChange = vi.fn();
+        render(
+            <SelectWrapper
+                options={options}
+                value="banana"
+                onValueChange={onValueChange}
+            />,
+        );
+
+        await user.click(getTrigger());
+        screen.getByRole('option', { name: 'Banana' }).focus();
+        await user.keyboard('{Escape}');
+
+        expect(screen.queryByRole('option')).not.toBeInTheDocument();
+        expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it('keeps the value when clearable is false', async () => {
+        const user = userEvent.setup();
+        const onValueChange = vi.fn();
+        render(
+            <SelectWrapper
+                options={options}
+                value="apple"
+                clearable={false}
+                onValueChange={onValueChange}
+            />,
+        );
+
+        await choose(user, 'Apple');
+        expect(onValueChange).not.toHaveBeenCalled();
+    });
+});

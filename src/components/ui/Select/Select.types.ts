@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { UseSelectValueOptions } from './hooks/useSelectValue/useSelectValue';
 
 export type SelectOption = {
     value: string;
@@ -6,15 +7,13 @@ export type SelectOption = {
     disabled?: boolean;
 };
 
-export type SelectWrapperProps = {
+export type SelectWrapperProps = UseSelectValueOptions & {
     label?: string;
     description?: string;
     error?: string;
     required?: boolean;
     placeholder?: string;
     options?: SelectOption[];
-    value?: string;
-    onValueChange?: (value: string) => void;
     disabled?: boolean;
     isLoading?: boolean;
     isError?: boolean;

@@ -55,6 +55,16 @@ export const Default: Story = {
     },
 };
 
+export const NotClearable: Story = {
+    args: {
+        label: 'Fruit',
+        description: 'Once chosen, a fruit can be changed but not cleared.',
+        placeholder: 'Select a fruit',
+        options: FRUITS,
+        clearable: false,
+    },
+};
+
 export const WithDescription: Story = {
     args: {
         label: 'Country',

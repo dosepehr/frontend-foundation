@@ -14,6 +14,7 @@ const SortSelect = ({ options, value, onChange, labels }: SortSelectProps) => (
             options={options}
             value={value || undefined}
             onValueChange={onChange}
+            clearable={false}
             placeholder={labels.sort}
             className="pb-0"
             triggerClassName="w-fit gap-2"

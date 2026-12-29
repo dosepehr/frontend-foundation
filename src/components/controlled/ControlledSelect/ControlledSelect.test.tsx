@@ -69,6 +69,29 @@ describe('ControlledSelect', () => {
         expect(onValueChange).toHaveBeenCalledWith('apple');
     });
 
+    it('clears the form value when the selected option is chosen again', async () => {
+        const user = userEvent.setup();
+        const onValueChange = vi.fn();
+        render(
+            <TestForm
+                defaultValues={{ fruit: 'banana' }}
+                onValueChange={onValueChange}
+            />,
+        );
+
+        await user.click(screen.getByRole('combobox'));
+        await user.click(screen.getByRole('option', { name: 'Banana' }));
+
+        expect(screen.getByRole('status')).toBeEmptyDOMElement();
+        expect(screen.getByRole('combobox')).toHaveTextContent(
+            'Select the fruit',
+        );
+        expect(onValueChange).toHaveBeenCalledExactlyOnceWith('');
+
+        await user.click(screen.getByRole('button', { name: 'Submit' }));
+        expect(await screen.findByText('Select a fruit')).toBeInTheDocument();
+    });
+
     it('shows the schema error on submit', async () => {
         const user = userEvent.setup();
         render(<TestForm />);
