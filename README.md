@@ -80,3 +80,11 @@ Client state lives in Zustand stores built with the `createStore` wrapper
 adding a store, and which middleware (`persist`, `immer`,
 `subscribeWithSelector`, `combine`) to reach for and when — see
 [docs/zustand.md](docs/zustand.md).
+
+---
+
+## License
+
+[MIT](LICENSE). You can use, modify and redistribute the components, also in
+commercial and private projects, as long as copies or substantial portions keep
+the copyright and license notice.
