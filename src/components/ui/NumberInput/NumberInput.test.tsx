@@ -338,3 +338,54 @@ describe('NumberInput — forms', () => {
         ).not.toBeInTheDocument();
     });
 });
+
+describe('NumberInput — parent-side validation', () => {
+    const LimitedInput = () => {
+        const [value, setValue] = useState<number | null>(100);
+        return (
+            <NumberInput
+                value={value}
+                onValueChange={(next) => {
+                    if (next !== null && next <= 100) setValue(next);
+                }}
+            />
+        );
+    };
+
+    it('shows the accepted value, not the rejected one', async () => {
+        const user = userEvent.setup();
+        render(<LimitedInput />);
+        const input = screen.getByRole<HTMLInputElement>('spinbutton');
+
+        await user.type(input, '0');
+        expect(input).toHaveValue('100');
+
+        // Inserting mid-number keeps the caret where it was.
+        await user.type(input, '5', { initialSelectionStart: 1 });
+        expect(input).toHaveValue('100');
+        expect(input.selectionStart).toBe(1);
+    });
+
+    it('can still be cleared to type another number', async () => {
+        const user = userEvent.setup();
+        render(<LimitedInput />);
+        const input = screen.getByRole('spinbutton');
+
+        await user.clear(input);
+        expect(input).toHaveValue('');
+        await user.type(input, '50');
+        expect(input).toHaveValue('50');
+    });
+
+    it('keeps the sign of a pasted Persian number', async () => {
+        const user = userEvent.setup();
+        const onValueChange = vi.fn();
+        render(<NumberInput onValueChange={onValueChange} />);
+
+        await user.click(screen.getByRole('spinbutton'));
+        await user.paste('\u200E\u2212۱٬۲۵۰٫۵');
+
+        expect(onValueChange).toHaveBeenLastCalledWith(-1250.5);
+        expect(screen.getByRole('spinbutton')).toHaveValue('-1250.5');
+    });
+});

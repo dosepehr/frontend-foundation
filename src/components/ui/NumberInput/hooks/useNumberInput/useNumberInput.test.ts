@@ -328,3 +328,70 @@ describe('useNumberInput — refs and separators', () => {
         ).not.toHaveBeenCalled();
     });
 });
+
+describe('useNumberInput — rejected updates', () => {
+    it('goes back to the controlled value when the parent rejects a number', () => {
+        const onValueChange = vi.fn();
+        const { result } = setup({ value: 100, onValueChange });
+
+        act(() => result.current.onChange(changeEvent('1000')));
+
+        expect(onValueChange).toHaveBeenCalledWith(1000);
+        expect(result.current.inputValue).toBe('100');
+    });
+
+    it('goes back when a step is rejected', () => {
+        const { result } = setup({ value: 100 });
+
+        act(() => result.current.increment());
+
+        expect(result.current.inputValue).toBe('100');
+    });
+
+    it.each(['', '-'])('keeps the unfinished text %j until blur', (text) => {
+        const { result } = setup({ value: 100 });
+
+        act(() => result.current.onChange(changeEvent(text)));
+        expect(result.current.inputValue).toBe(text);
+
+        act(() => result.current.onBlur(blurEvent));
+        expect(result.current.inputValue).toBe('100');
+    });
+
+    it('keeps partial decimals of an accepted number', () => {
+        const { result } = setup({ value: 12 });
+
+        act(() => result.current.onChange(changeEvent('12.')));
+        expect(result.current.inputValue).toBe('12.');
+
+        act(() => result.current.onChange(changeEvent('12.0')));
+        expect(result.current.inputValue).toBe('12.0');
+    });
+
+    it('shows an external reset after a rejected update', () => {
+        const { result, rerender } = setup({ value: 100 });
+
+        act(() => result.current.onChange(changeEvent('1000')));
+        rerender({ value: 0 });
+        expect(result.current.inputValue).toBe('0');
+
+        rerender({ value: null });
+        expect(result.current.inputValue).toBe('');
+    });
+
+    it('shows a value with more decimals than decimalScale rounded', () => {
+        const { result } = setup({ value: 1.239, decimalScale: 2 });
+        expect(result.current.inputValue).toBe('1.24');
+    });
+
+    it('ignores an edit that is too large for a number', () => {
+        const onValueChange = vi.fn();
+        const { result } = setup({ defaultValue: 5, onValueChange });
+
+        act(() => result.current.onChange(changeEvent('9'.repeat(309))));
+
+        expect(result.current.inputValue).toBe('5');
+        expect(result.current.value).toBe(5);
+        expect(onValueChange).not.toHaveBeenCalled();
+    });
+});

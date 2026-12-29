@@ -1,6 +1,7 @@
-import type { Filter } from '@/utils/funcs/filters';
+import type { Filter, NumberRange } from '@/utils/funcs/filters';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import FilterInput from '.';
 
 const OPTIONS = [
@@ -167,13 +168,27 @@ describe('FilterInput — text, number range and date', () => {
     it('edits a number range with a slider', async () => {
         const user = userEvent.setup();
         const onChange = vi.fn();
-        renderInput({
-            type: 'number-range',
-            label: 'Price',
-            max: 100,
-            value: { from: 10, to: 50 },
-            onChange,
-        });
+        const RangeFilter = () => {
+            const [value, setValue] = useState<NumberRange | null>({
+                from: 10,
+                to: 50,
+            });
+            return (
+                <FilterInput
+                    filter={{
+                        type: 'number-range',
+                        label: 'Price',
+                        max: 100,
+                        value,
+                        onChange: (next) => {
+                            setValue(next);
+                            onChange(next);
+                        },
+                    }}
+                />
+            );
+        };
+        render(<RangeFilter />);
         expect(screen.getAllByRole('slider')).toHaveLength(2);
 
         const to = screen.getByRole('spinbutton', { name: 'Price: To' });

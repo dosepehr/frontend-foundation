@@ -24,7 +24,10 @@ import {
 } from 'react';
 
 export type UseNumberInputOptions = NumberFormatOptions & {
-    /** Controlled value; `null` means empty. */
+    /**
+     * Controlled value; `null` means empty. A number the parent doesn't accept
+     * is not kept on screen; unfinished text (`''`, `'-'`) stays until blur.
+     */
     value?: number | null;
     defaultValue?: number | null;
     onValueChange?: (value: number | null) => void;
@@ -39,7 +42,11 @@ export type UseNumberInputOptions = NumberFormatOptions & {
     onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
 };
 
-type Display = { text: string; caret: number | null };
+type Display = {
+    text: string;
+    /** Significant characters after the caret; `null` leaves the caret alone. */
+    afterCaret: number | null;
+};
 
 const PAGE_MULTIPLIER = 10;
 
@@ -72,7 +79,7 @@ export function useNumberInput({
 
     const [display, setDisplay] = useState<Display>(() => ({
         text: formatNumber(current, format),
-        caret: null,
+        afterCaret: null,
     }));
     const [syncedValue, setSyncedValue] = useState(current);
 
@@ -81,9 +88,21 @@ export function useNumberInput({
     if (!Object.is(current, syncedValue)) {
         setSyncedValue(current);
         if (parseNumber(display.text) !== current) {
-            setDisplay({ text: formatNumber(current, format), caret: null });
+            setDisplay({
+                text: formatNumber(current, format),
+                afterCaret: null,
+            });
         }
     }
+
+    // A typed number the parent rejected gives way to the current value. Text
+    // that isn't a number yet stays, or the field could never be cleared to
+    // type a new one.
+    const typed = parseNumber(display.text);
+    const inputValue =
+        typed !== null && typed !== current
+            ? formatNumber(current, format)
+            : display.text;
 
     const inputRef = useRef<HTMLInputElement | null>(null);
     const setRef = useCallback(
@@ -96,10 +115,11 @@ export function useNumberInput({
 
     useLayoutEffect(() => {
         const input = inputRef.current;
-        if (display.caret === null || !input) return;
+        if (display.afterCaret === null || !input) return;
         if (input.ownerDocument.activeElement !== input) return;
-        input.setSelectionRange(display.caret, display.caret);
-    }, [display]);
+        const caret = caretFromEnd(inputValue, display.afterCaret);
+        input.setSelectionRange(caret, caret);
+    }, [display, inputValue]);
 
     const commit = (next: number | null) => {
         if (Object.is(next, current)) return;
@@ -110,7 +130,7 @@ export function useNumberInput({
     const stepBy = (delta: number) => {
         if (disabled || readOnly) return;
         const next = clampNumber(addStep(current ?? 0, delta), min, max);
-        setDisplay({ text: formatNumber(next, format), caret: null });
+        setDisplay({ text: formatNumber(next, format), afterCaret: null });
         commit(next);
     };
 
@@ -118,13 +138,15 @@ export function useNumberInput({
         const raw = event.target.value;
         const caret = event.target.selectionStart ?? raw.length;
         const clean = sanitizeNumber(raw, { allowNegative, decimalScale });
-        const text = formatNumberString(clean, thousandSeparator);
+        const next = parseNumber(clean);
+        // Too large for a number: ignore the edit and keep the last value.
+        if (next === null && /\d/.test(clean)) return;
 
         setDisplay({
-            text,
-            caret: caretFromEnd(text, countSignificantAfter(raw, caret)),
+            text: formatNumberString(clean, thousandSeparator),
+            afterCaret: countSignificantAfter(raw, caret),
         });
-        commit(parseNumber(clean));
+        commit(next);
     };
 
     const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -164,7 +186,7 @@ export function useNumberInput({
 
     const handleBlur = (event: FocusEvent<HTMLInputElement>) => {
         const next = current === null ? null : clampNumber(current, min, max);
-        setDisplay({ text: formatNumber(next, format), caret: null });
+        setDisplay({ text: formatNumber(next, format), afterCaret: null });
         commit(next);
         onBlur?.(event);
     };
@@ -174,7 +196,7 @@ export function useNumberInput({
     return {
         inputRef: setRef,
         value: current,
-        inputValue: display.text,
+        inputValue,
         onChange: handleChange,
         onKeyDown: handleKeyDown,
         onBlur: handleBlur,

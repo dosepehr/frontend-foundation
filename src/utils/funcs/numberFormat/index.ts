@@ -24,6 +24,11 @@ export function toLatinDigits(value: string) {
         .replace(/٫/g, '.');
 }
 
+/** Unicode minus signs; `Intl.NumberFormat` writes U+2212 in Persian. */
+const MINUS_SIGNS = /[\u2212\uFE63\uFF0D]/g;
+/** Invisible direction marks that localized numbers put around the sign. */
+const BIDI_MARKS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+
 /** Inserts `separator` between every three digits of an integer string. */
 export function groupThousands(integer: string, separator = ',') {
     if (!separator) return integer;
@@ -33,7 +38,7 @@ export function groupThousands(integer: string, separator = ',') {
 /**
  * Cleans raw input into a partial number string that may still be mid-typing:
  * `''`, `'-'`, `'12.'`, `'-0.5'`. Drops every character that is not a digit,
- * the first '.', or a leading '-'.
+ * the first '.', or a leading minus sign (ASCII or Unicode).
  */
 export function sanitizeNumber(
     raw: string,
@@ -42,7 +47,10 @@ export function sanitizeNumber(
         decimalScale,
     }: Pick<NumberFormatOptions, 'allowNegative' | 'decimalScale'> = {},
 ) {
-    const latin = toLatinDigits(raw).trim();
+    const latin = toLatinDigits(raw)
+        .replace(BIDI_MARKS, '')
+        .replace(MINUS_SIGNS, '-')
+        .trim();
     const negative = allowNegative && latin.startsWith('-');
     const [rawInteger = '', ...rest] = latin.replace(/[^\d.]/g, '').split('.');
     const hasPoint = rest.length > 0 && decimalScale !== 0;
@@ -56,7 +64,11 @@ export function sanitizeNumber(
     return `${negative ? '-' : ''}${integer}${hasPoint ? `.${fraction}` : ''}`;
 }
 
-/** Parses user input into a number, or `null` when it holds no digits. */
+/**
+ * Parses user input into a number, or `null` when it holds no digits or is too
+ * large for a number (past `Number.MAX_VALUE`). Like any JavaScript number,
+ * the result is only exact up to about 15 significant digits.
+ */
 export function parseNumber(
     raw: string,
     options?: Pick<NumberFormatOptions, 'allowNegative' | 'decimalScale'>,
@@ -64,6 +76,7 @@ export function parseNumber(
     const clean = sanitizeNumber(raw, options);
     if (!/\d/.test(clean)) return null;
     const value = Number(clean);
+    if (!Number.isFinite(value)) return null;
     // Normalizes -0 to 0.
     return value === 0 ? 0 : value;
 }
@@ -120,7 +133,7 @@ export function addStep(value: number, step: number) {
     return Number((value + step).toFixed(precision));
 }
 
-const SIGNIFICANT = /[\d.\-۰-۹٠-٩٫]/;
+const SIGNIFICANT = /[\d.\-\u2212\uFE63\uFF0D۰-۹٠-٩٫]/;
 
 /** Counts characters that survive formatting from `index` to the end. */
 export function countSignificantAfter(text: string, index: number) {

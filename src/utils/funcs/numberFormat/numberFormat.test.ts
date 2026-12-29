@@ -104,6 +104,19 @@ describe('sanitizeNumber', () => {
         expect(sanitizeNumber('۱۲٫۵')).toBe('12.5');
     });
 
+    it.each([
+        ['ASCII hyphen', '-1250.5'],
+        ['Unicode minus', '\u22121250.5'],
+        ['Unicode minus with Persian digits', '\u2212۱۲۵۰٫۵'],
+        ['Persian Intl output', new Intl.NumberFormat('fa-IR').format(-1250.5)],
+        ['Arabic Intl output', new Intl.NumberFormat('ar-EG').format(-1250.5)],
+        ['a Persian literal with marks', '\u200E\u2212۱٬۲۵۰٫۵'],
+        ['an Arabic literal with marks', '\u061C-١٬٢٥٠٫٥'],
+    ])('keeps the sign of a negative number: %s', (_, input) => {
+        expect(sanitizeNumber(input)).toBe('-1250.5');
+        expect(sanitizeNumber(input, { allowNegative: false })).toBe('1250.5');
+    });
+
     it('returns an empty string for no digits', () => {
         expect(sanitizeNumber('abc')).toBe('');
         expect(sanitizeNumber('')).toBe('');
@@ -136,6 +149,19 @@ describe('parseNumber', () => {
 
     it('normalizes negative zero to zero', () => {
         expect(Object.is(parseNumber('-0'), 0)).toBe(true);
+        expect(Object.is(parseNumber('\u200E\u2212۰'), 0)).toBe(true);
+    });
+
+    it('returns null for numbers too large to represent', () => {
+        expect(parseNumber('9'.repeat(309))).toBeNull();
+        expect(parseNumber(`-${'9'.repeat(309)}`)).toBeNull();
+    });
+
+    it('parses the largest number', () => {
+        const largest = formatNumber(Number.MAX_VALUE);
+        expect(parseNumber(largest)).toBe(Number.MAX_VALUE);
+        expect(parseNumber(`-${largest}`)).toBe(-Number.MAX_VALUE);
+        expect(parseNumber(`${largest}0`)).toBeNull();
     });
 
     it('applies sanitize options', () => {
@@ -243,6 +269,7 @@ describe('caret helpers', () => {
         expect(countSignificantAfter('1,234', 2)).toBe(3);
         expect(countSignificantAfter('-1,234.5', 0)).toBe(7);
         expect(countSignificantAfter('۱۲۳', 1)).toBe(2);
+        expect(countSignificantAfter('\u200E\u2212۱٬۲۳۴', 0)).toBe(5);
     });
 
     it('places the caret before the same number of significant characters', () => {
