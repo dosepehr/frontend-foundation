@@ -16,17 +16,26 @@ const MobileInput = ({
     defaultValue,
     onValueChange,
     separator,
+    overflowBehavior,
+    overflowMessage,
+    onOverflow,
     onBlur,
+    error,
+    invalid,
     className,
     ...props
 }: MobileInputProps) => {
-    const { display, handleChange, handleBlur } = useMobileInput({
-        value,
-        defaultValue,
-        onValueChange,
-        separator,
-        onBlur,
-    });
+    const { display, isOverflowing, handleChange, handleBlur } = useMobileInput(
+        {
+            value,
+            defaultValue,
+            onValueChange,
+            separator,
+            overflowBehavior,
+            onOverflow,
+            onBlur,
+        },
+    );
 
     return (
         <Input
@@ -39,6 +48,8 @@ const MobileInput = ({
             value={display}
             onChange={handleChange}
             onBlur={handleBlur}
+            error={error ?? (isOverflowing ? overflowMessage : undefined)}
+            invalid={invalid || isOverflowing}
         />
     );
 };

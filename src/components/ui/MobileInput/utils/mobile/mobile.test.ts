@@ -1,8 +1,10 @@
 import {
     formatMobile,
+    isTooLongMobile,
     isValidMobile,
     normalizeMobile,
     sanitizeMobileText,
+    toNationalMobile,
 } from './mobile';
 
 describe('normalizeMobile', () => {
@@ -79,4 +81,25 @@ describe('isValidMobile', () => {
         expect(isValidMobile('08121234567')).toBe(false);
         expect(isValidMobile('')).toBe(false);
     });
+});
+
+describe('toNationalMobile and isTooLongMobile', () => {
+    it.each([
+        '091212345678',
+        '+98 912 123 45678',
+        '00989121234567 8',
+        '9891212345678',
+        '۰۹۱۲۱۲۳۴۵۶۷۸',
+        '٠٩١٢١٢٣٤٥٦٧٨',
+    ])('keeps the extra digit of %s', (input) => {
+        expect(toNationalMobile(input)).toBe('091212345678');
+        expect(isTooLongMobile(toNationalMobile(input))).toBe(true);
+    });
+
+    it.each(['09121234567', '+989121234567', '00989121234567', '0912', ''])(
+        'does not count %j as too long',
+        (input) => {
+            expect(isTooLongMobile(toNationalMobile(input))).toBe(false);
+        },
+    );
 });

@@ -4,9 +4,19 @@ import { useControllableState } from '@/utils/hooks/useControllableState';
 import { useState, type ChangeEvent, type FocusEvent } from 'react';
 import {
     formatMobile,
+    isTooLongMobile,
     normalizeMobile,
     sanitizeMobileText,
+    toNationalMobile,
 } from '../../utils/mobile/mobile';
+
+/**
+ * What to do with digits past a full number:
+ * - `truncate` leaves them out of the value; they disappear on blur.
+ * - `reject` ignores the edit, so a too long paste changes nothing.
+ * - `error` keeps them in the text and the value and marks the field invalid.
+ */
+export type MobileOverflowBehavior = 'truncate' | 'reject' | 'error';
 
 export type UseMobileInputOptions = {
     /** Controlled value, normalized as `09xxxxxxxxx`; '' means empty. */
@@ -15,6 +25,13 @@ export type UseMobileInputOptions = {
     onValueChange?: (value: string) => void;
     /** Shown between the digit groups once the input loses focus. */
     separator?: string;
+    /** Handling of digits past a full number. Defaults to `truncate`. */
+    overflowBehavior?: MobileOverflowBehavior;
+    /**
+     * Called, whatever the `overflowBehavior`, when an edit has too many
+     * digits. Receives all of them, without the country code: `091212345678`.
+     */
+    onOverflow?: (digits: string) => void;
     onBlur?: (event: FocusEvent<HTMLInputElement>) => void;
 };
 
@@ -27,30 +44,48 @@ export function useMobileInput({
     defaultValue = '',
     onValueChange,
     separator = ' ',
+    overflowBehavior = 'truncate',
+    onOverflow,
     onBlur,
 }: UseMobileInputOptions) {
+    const keepsOverflow = overflowBehavior === 'error';
+    const normalize = keepsOverflow ? toNationalMobile : normalizeMobile;
     const [value, setValue] = useControllableState({
         value: valueProp,
-        defaultValue: normalizeMobile(defaultValue),
+        defaultValue: normalize(defaultValue),
         onChange: onValueChange,
     });
-    const [text, setText] = useState(() => formatMobile(value, separator));
+    // Text as typed, from the first edit until blur; `null` otherwise.
+    const [draft, setDraft] = useState<string | null>(null);
 
     // The typed text wins while it still means the current value; a value
     // set from outside (a form reset) replaces it.
     const display =
-        normalizeMobile(text) === value ? text : formatMobile(value, separator);
+        draft !== null && normalize(draft) === value
+            ? draft
+            : formatMobile(value, separator);
 
     const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
         const next = sanitizeMobileText(event.target.value);
-        setText(next);
-        setValue(normalizeMobile(next));
+        const digits = toNationalMobile(next);
+        if (isTooLongMobile(digits)) {
+            onOverflow?.(digits);
+            if (overflowBehavior === 'reject') return;
+        }
+        setDraft(next);
+        setValue(normalize(next));
     };
 
     const handleBlur = (event: FocusEvent<HTMLInputElement>) => {
-        setText(formatMobile(value, separator));
+        setDraft(null);
         onBlur?.(event);
     };
 
-    return { value, display, handleChange, handleBlur };
+    return {
+        value,
+        display,
+        isOverflowing: keepsOverflow && isTooLongMobile(value),
+        handleChange,
+        handleBlur,
+    };
 }

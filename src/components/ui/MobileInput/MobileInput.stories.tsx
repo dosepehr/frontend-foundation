@@ -21,6 +21,11 @@ const meta: Meta<typeof MobileInput> = {
         error: { control: 'text' },
         placeholder: { control: 'text' },
         separator: { control: 'text' },
+        overflowBehavior: {
+            control: 'inline-radio',
+            options: ['truncate', 'reject', 'error'],
+        },
+        overflowMessage: { control: 'text' },
         disabled: { control: 'boolean' },
         readOnly: { control: 'boolean' },
         required: { control: 'boolean' },
@@ -92,6 +97,50 @@ const NormalizedDemo = () => {
 
 export const Normalized: Story = {
     render: () => <NormalizedDemo />,
+};
+
+export const RejectOverflow: Story = {
+    args: {
+        description: 'Digits past a full number are not accepted.',
+        overflowBehavior: 'reject',
+        defaultValue: '09121234567',
+    },
+};
+
+export const OverflowError: Story = {
+    args: {
+        description: 'Extra digits stay visible and mark the field invalid.',
+        overflowBehavior: 'error',
+        overflowMessage: 'The mobile number has too many digits.',
+        defaultValue: '091212345678',
+    },
+};
+
+const OverflowCallbackDemo = () => {
+    const [value, setValue] = useState('');
+    const [message, setMessage] = useState<string>();
+
+    return (
+        <MobileInput
+            label="Mobile number"
+            description="Paste 091212345678: the edit is refused and explained."
+            placeholder="Enter the mobile number"
+            overflowBehavior="reject"
+            value={value}
+            onValueChange={(next) => {
+                setValue(next);
+                setMessage(undefined);
+            }}
+            onOverflow={(digits) =>
+                setMessage(`${digits} has too many digits.`)
+            }
+            error={message}
+        />
+    );
+};
+
+export const OverflowCallback: Story = {
+    render: () => <OverflowCallbackDemo />,
 };
 
 export const RightToLeft: Story = {

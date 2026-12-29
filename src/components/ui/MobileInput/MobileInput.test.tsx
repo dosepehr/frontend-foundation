@@ -114,3 +114,49 @@ describe('MobileInput', () => {
         expect(onBlur).toHaveBeenCalled();
     });
 });
+
+describe('MobileInput — overflow', () => {
+    it('ignores a pasted number that is too long with reject', async () => {
+        const user = userEvent.setup();
+        render(<MobileInput overflowBehavior="reject" />);
+
+        await user.click(getInput());
+        await user.paste('۰۹۱۲۱۲۳۴۵۶۷۸');
+        expect(getInput()).toHaveValue('');
+
+        await user.type(getInput(), '091212345678');
+        expect(getInput()).toHaveValue('09121234567');
+    });
+
+    it('shows the message while the number is too long with error', async () => {
+        const user = userEvent.setup();
+        render(
+            <MobileInput
+                overflowBehavior="error"
+                overflowMessage="Too many digits"
+            />,
+        );
+
+        await user.type(getInput(), '091212345678');
+        expect(screen.getByRole('alert')).toHaveTextContent('Too many digits');
+        expect(getInput()).toHaveAttribute('aria-invalid', 'true');
+
+        await user.type(getInput(), '{Backspace}');
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+        expect(getInput()).not.toHaveAttribute('aria-invalid');
+    });
+
+    it('prefers the error prop over the message', () => {
+        render(
+            <MobileInput
+                defaultValue="091212345678"
+                overflowBehavior="error"
+                overflowMessage="Too many digits"
+                error="Already registered"
+            />,
+        );
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'Already registered',
+        );
+    });
+});

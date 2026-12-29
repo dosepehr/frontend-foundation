@@ -4,6 +4,9 @@ import { toLatinDigits } from '@/utils/funcs/numberFormat';
 const NATIONAL_LENGTH = 10;
 const COUNTRY_CODE = '98';
 
+/** Digits of a complete normalized number, with the leading 0. */
+const MOBILE_LENGTH = NATIONAL_LENGTH + 1;
+
 /** Characters kept while typing: digits, a `+` prefix and separators. */
 export function sanitizeMobileText(text: string) {
     return toLatinDigits(text)
@@ -12,11 +15,11 @@ export function sanitizeMobileText(text: string) {
 }
 
 /**
- * Normalizes an Iranian mobile number to `09xxxxxxxxx`, accepting Persian and
- * Arabic digits, separators and the `+98`, `0098`, `98` and `0` prefixes.
- * Returns '' when there are no digits; a partial number stays partial.
+ * Removes separators and the `+98`, `0098`, `98` and `0` prefixes and puts a
+ * single 0 in front, accepting Persian and Arabic digits. Keeps digits past a
+ * full number, so the result can be longer than one (see `isTooLongMobile`).
  */
-export function normalizeMobile(text: string) {
+export function toNationalMobile(text: string) {
     const latin = toLatinDigits(text).trim();
     let digits = latin.replace(/\D/g, '');
     const international = latin.startsWith('+') || digits.startsWith('00');
@@ -31,7 +34,21 @@ export function normalizeMobile(text: string) {
         digits = digits.slice(COUNTRY_CODE.length).replace(/^0+/, '');
     }
 
-    return digits ? `0${digits.slice(0, NATIONAL_LENGTH)}` : '';
+    return digits ? `0${digits}` : '';
+}
+
+/**
+ * Normalizes an Iranian mobile number to `09xxxxxxxxx`, dropping digits past a
+ * full number. Returns '' when there are no digits; a partial number stays
+ * partial.
+ */
+export function normalizeMobile(text: string) {
+    return toNationalMobile(text).slice(0, MOBILE_LENGTH);
+}
+
+/** Whether a `toNationalMobile` result has more digits than a full number. */
+export function isTooLongMobile(value: string) {
+    return value.length > MOBILE_LENGTH;
 }
 
 /** Groups a normalized number as `0912 123 4567`; partial numbers too. */
